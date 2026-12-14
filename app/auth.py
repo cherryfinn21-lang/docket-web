@@ -12,22 +12,22 @@ from datetime import datetime, timedelta, timezone
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from passlib.context import CryptContext
+import bcrypt
 from sqlalchemy.orm import Session
 
 from config import SECRET_KEY, JWT_ALGORITHM, JWT_EXPIRE_MINUTES, FREE_SIGNUP_CREDITS
 from db import User, get_session
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+def _prep(password: str) -> bytes: return password.encode("utf-8")[:72]  # bcrypt 72-byte limit fix, no passlib
 bearer_scheme = HTTPBearer()
 
 
 def hash_password(password: str) -> str:
-    return pwd_context.hash(password)
+    return bcrypt.hashpw(_prep(password), bcrypt.gensalt()).decode("utf-8")
 
 
 def verify_password(password: str, password_hash: str) -> bool:
-    return pwd_context.verify(password, password_hash)
+    return bcrypt.checkpw(_prep(password), password_hash.encode("utf-8"))
 
 
 def create_token(user_id: int) -> str:
